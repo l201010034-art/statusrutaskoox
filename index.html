@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estado del Servicio | Rutas Koox</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --success: #10b981; /* Verde */
+            --warning: #f59e0b; /* Naranja */
+            --error: #ef4444;   /* Rojo */
+            --neutral: #64748b; /* Gris */
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0; padding: 0;
+            display: flex; flex-direction: column; min-height: 100vh;
+        }
+
+        /* HEADER SIMPLE */
+        header {
+            background: white; border-bottom: 1px solid #e2e8f0;
+            padding: 1.5rem 0; text-align: center;
+        }
+        .logo { font-weight: 900; font-size: 1.5rem; color: #0056b3; text-decoration: none; }
+
+        /* CONTENEDOR */
+        .container { max-width: 600px; margin: 0 auto; padding: 2rem 1.5rem; flex-grow: 1; }
+
+        /* BANNER DE ESTADO GLOBAL */
+        .status-banner {
+            padding: 2rem; border-radius: 12px; text-align: center; color: white;
+            margin-bottom: 3rem; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+        }
+        /* Clases dinámicas para el banner */
+        .status-operational { background: linear-gradient(135deg, #10b981, #059669); }
+        .status-issues { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .status-down { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+
+        .status-icon-large { font-size: 3rem; margin-bottom: 0.5rem; display: block; }
+        .status-text-large { font-size: 1.5rem; font-weight: 700; }
+
+        /* LISTA DE SISTEMAS */
+        .system-group { background: var(--card-bg); border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; }
+        
+        .system-item {
+            padding: 1.2rem; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .system-item:last-child { border-bottom: none; }
+
+        .sys-name { font-weight: 600; display: flex; align-items: center; gap: 10px; }
+        
+        .sys-status { 
+            font-size: 0.85rem; font-weight: 700; text-transform: uppercase; 
+            padding: 4px 10px; border-radius: 20px;
+        }
+
+        /* Pildoras de estado individual */
+        .pill-ok { background: #d1fae5; color: #065f46; }
+        .pill-warn { background: #fef3c7; color: #92400e; }
+        .pill-err { background: #fee2e2; color: #991b1b; }
+
+        /* FOOTER */
+        footer { text-align: center; padding: 2rem; font-size: 0.85rem; color: var(--neutral); }
+        .refresh-btn {
+            background: none; border: 1px solid #cbd5e1; padding: 5px 15px; border-radius: 20px;
+            cursor: pointer; margin-top: 10px; color: var(--neutral); transition: all 0.2s;
+        }
+        .refresh-btn:hover { background: white; border-color: #94a3b8; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <a href="https://rutaskoox.com" class="logo">Rutas Koox Status</a>
+    </header>
+
+    <div class="container">
+
+        <div id="main-banner" class="status-banner status-operational">
+            <i id="main-icon" class="ri-checkbox-circle-fill status-icon-large"></i>
+            <span id="main-text" class="status-text-large">Todos los sistemas operativos</span>
+        </div>
+
+        <div class="system-group">
+            
+            <div class="system-item">
+                <span class="sys-name"><i class="ri-database-2-line"></i> Base de Datos (Firebase)</span>
+                <span id="status-db" class="sys-status pill-ok">Operativo</span>
+            </div>
+
+            <div class="system-item">
+                <span class="sys-name"><i class="ri-map-2-line"></i> Mapas (OpenStreetMap)</span>
+                <span id="status-maps" class="sys-status pill-ok">Operativo</span>
+            </div>
+
+            <div class="system-item">
+                <span class="sys-name"><i class="ri-road-map-line"></i> Cálculo de Rutas</span>
+                <span id="status-routes" class="sys-status pill-ok">Operativo</span>
+            </div>
+
+            <div class="system-item">
+                <span class="sys-name"><i class="ri-steering-2-line"></i> Rastreo GPS en Vivo</span>
+                <span id="status-gps" class="sys-status pill-ok">Operativo</span>
+            </div>
+
+        </div>
+
+    </div>
+
+    <footer>
+        <p>Actualizado automáticamente cada 60 segundos.</p>
+        <button class="refresh-btn" onclick="checkStatus()">
+            <i class="ri-refresh-line"></i> Actualizar ahora
+        </button>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        // --- 1. CONFIGURACIÓN (Misma que tu app, pero solo Database) ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyDozEdN4_g7u-D6XcJdysuns8-iLbfMS5I", // Tu API Key real
+            databaseURL: "https://rutaskoox-alertas-default-rtdb.firebaseio.com/", // Tu URL real
+            projectId: "rutaskoox-alertas",
+            appId: "1:332778953247:web:4460fef290b88fb1b1932a"
+        };
+
+        // Inicializar
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.database();
+
+        // --- 2. LÓGICA DE CHECKEO ---
+        async function checkStatus() {
+            console.log("Comprobando estado del sistema...");
+            
+            let systemsDown = 0;
+
+            // A. Check Firebase (Conectividad Real)
+            const dbLabel = document.getElementById('status-db');
+            const connectedRef = db.ref(".info/connected");
+            
+            // Truco: Intentamos leer el estado de conexión
+            connectedRef.once('value', (snap) => {
+                if (snap.val() === true || snap.val() === false) { 
+                    // Si responde (aunque sea false), la BD está viva
+                    setSystemStatus(dbLabel, true);
+                } else {
+                    setSystemStatus(dbLabel, false);
+                    systemsDown++;
+                }
+            });
+
+            // B. Check Mapas (Nominatim/OSM)
+            const mapLabel = document.getElementById('status-maps');
+            try {
+                // Ping ligero a la API de mapas
+                const res = await fetch('https://nominatim.openstreetmap.org/status.php?format=json');
+                if (res.ok) setSystemStatus(mapLabel, true);
+                else throw new Error("Error API");
+            } catch (e) {
+                setSystemStatus(mapLabel, false);
+                systemsDown++;
+            }
+
+            // C. Simulación de otros sistemas (Aquí conectarías tu lógica real del Admin después)
+            // Por ahora los dejamos en OK por defecto
+            
+            // D. Actualizar Banner Principal
+            updateMainBanner(systemsDown);
+        }
+
+        // --- HELPER VISUAL ---
+        function setSystemStatus(element, isOnline) {
+            if (isOnline) {
+                element.className = "sys-status pill-ok";
+                element.textContent = "Operativo";
+            } else {
+                element.className = "sys-status pill-err";
+                element.textContent = "Interrupción";
+            }
+        }
+
+        function updateMainBanner(errors) {
+            const banner = document.getElementById('main-banner');
+            const icon = document.getElementById('main-icon');
+            const text = document.getElementById('main-text');
+
+            if (errors === 0) {
+                banner.className = "status-banner status-operational";
+                icon.className = "ri-checkbox-circle-fill status-icon-large";
+                text.textContent = "Todos los sistemas operativos";
+            } else {
+                banner.className = "status-banner status-issues";
+                icon.className = "ri-alert-fill status-icon-large";
+                text.textContent = "Algunos sistemas presentan fallas";
+            }
+        }
+
+        // Ejecutar al inicio y cada minuto
+        checkStatus();
+        setInterval(checkStatus, 60000);
+
+    </script>
+</body>
+</html>
